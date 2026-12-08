@@ -1,0 +1,143 @@
+# Panel bus protocol
+
+Everything here was derived from captures on a single DEL 18/21/24 Plus. See [captures.md](captures.md) for the evidence behind each claim.
+
+Confidence markers used below:
+
+- **confirmed**: tested by a deliberate action, e.g. turning the dial and watching the value change
+- **likely**: consistent with physics and behaviour, not verified with a meter
+- **unknown**: seen on the bus, meaning not yet clear
+
+## Physical layer
+
+| Property | Value |
+|---|---|
+| Bus | I²C (SDA + SCL + GND) |
+| Clock | ~16 kHz (period 62–65 µs), well below standard mode |
+| Topology | Multi-master: both panel and board initiate transfers |
+| Addressing | 7-bit, write-only. Nobody ever reads |
+| Pull-ups | Supplied from the low-voltage rail. If both lines sit low for seconds, that rail is gone, see [fault-analysis.md](fault-analysis.md) |
+
+*Table 1: Physical layer*
+
+Bus voltage level is not measured yet. **Check it before connecting anything that isn't 5 V tolerant.**
+
+Why is a slow 16 kHz clock interesting? Because it makes bit-banging on an ESP32 trivial and keeps you independent of the ESP32's I²C peripheral, which has a hard time with multi-master and general call.
+
+## Nodes
+
+| Address (8-bit, as on the wire) | 7-bit | Node |
+|---|---|---|
+| `0x00` | `0x00` | General call (broadcast) |
+| `0x20` | `0x10` | Main board |
+| `0x28` | `0x14` | Panel |
+
+*Table 2: Nodes*
+
+Panel = `0x28` is **confirmed**: only `0x28` sends anything when the dial is turned or a button is pressed.
+
+## Frame layout
+
+```
+[dest] [cmd] [sender] [ID hi] [ID lo] [value hi] [value lo] [CRC]
+```
+
+Shorter frames exist (heartbeats `[dest] [cmd] [sender] [CRC]`, request/ack `[dest] [cmd] [sender] [ID hi] [ID lo] [CRC]`). The sender's address is always the third byte, so you never have to guess who is talking.
+
+### Checksum
+
+CRC-8, polynomial `0x49`, init `0x00`, no reflection, no final XOR, calculated over everything **after** the destination byte (`cmd` up to the last value byte). Valid on every intact frame in every capture so far.
+
+```python
+def crc8(data, poly=0x49):
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ poly) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+crc8([0xE3, 0x28, 0x00, 0x42, 0x16, 0x26])  # -> 0xF1, setpoint 55.0 °C
+```
+
+## Commands
+
+| Cmd | Meaning | Example | Confidence |
+|---|---|---|---|
+| `E3` | Value broadcast / response | `00 E3 20 00 0E 01 A1 A2`: board, outlet temp = 41.7 | confirmed |
+| `E2` | Request a value | `20 E2 28 00 05 90`: panel asks board for ID `0005` | likely |
+| `E0` | Acknowledge a response | `20 E0 28 00 05 26` | likely |
+| `F2` / `F3` / `F0` | Same request/response/ack pattern for the `0x03xx` ID range | `28 F3 20 03 9F 00 50 C7` | likely |
+| `C0` / `C1` / `C2` | Heartbeats on general call, every ~1.9 s | `00 C1 28 FD` | likely |
+
+*Table 3: Commands*
+
+## Parameter IDs
+
+All values are 16-bit big-endian. Temperatures are °C × 10 (425 = 42.5 °C).
+
+| ID | Sender | Meaning | Format | Confidence |
+|---|---|---|---|---|
+| `0000` | board | Active setpoint | °C×10 | confirmed |
+| `0042` | panel | **Setpoint command** | `0x1400 \| °C×10` | confirmed |
+| `0019` | panel / board | Preset "1" | °C×10 | confirmed |
+| `001A` | board | Preset "2" | °C×10 | confirmed |
+| `0007` | panel | Eco level | 80 / 70 / 60 | confirmed |
+| `0006` | panel | Sent as `1` (twice) right before each eco change | flag | likely |
+| `039F`–`03A1` | board | Eco step table (80, 70, 60) | | likely |
+| `000E` | board | Outlet temperature | °C×10 | likely |
+| `000D` | board | Inlet temperature | °C×10 | likely |
+| `000F` | board | Flow | l/min×10 | likely |
+| `0010` | board | Heating power | % of rated power | likely |
+| `0022` | board | Operating state | 1 idle, 2 heating, 4/5 start-up | likely |
+| `004C` | board | 55.0, matches the 55 °C max jumper. Maximum setpoint? | °C×10 | unknown |
+| `004D` | board | 20.0. Minimum setpoint? | °C×10 | unknown |
+| `0005`, `0018` | board | Unknown, both 43.0 and never changed | °C×10? | unknown |
+| `0017`, `0028`, `03A2`, `03A3` | board | Read by the panel at start-up, always 0 | | unknown |
+| `0004`, `0015`, `0016`, `0021` | board | Unknown, always 0 | | unknown |
+| `004F` | board | Unknown, seen once each as 4 and 5 | | unknown |
+| `0041` / `0052` | board / panel | Heartbeat payload, always `0x0200` | | unknown |
+
+*Table 4: Parameter IDs*
+
+### Setpoint command (`0042`)
+
+```
+00 E3 28 00 42 15 C2 D3
+│  │  │  └──┘  └──┘ └─ CRC
+│  │  │   ID   0x15C2 = 0x1400 | 0x1C2 → 450 → 45.0 °C
+│  │  └ sender: panel
+│  └ cmd
+└ general call
+```
+
+The low 10 bits carry the temperature, `0x14` in the high byte has never changed so far. Each dial detent sends one frame, preset buttons send the preset's value the same way. The board answers with `0000` about 7–14 ms later.
+
+### Presets
+
+Long-pressing "1" sends `00 E3 28 00 19 <°C×10> CRC`, which stores the current setpoint as preset 1. Preset 2 is presumably `001A` the same way (not captured).
+
+### Eco
+
+One button cycles through three steps. Each press sends `0006 = 1` twice, then `0007` with the new level:
+
+```
+60 → 80 → 70 → 60
+```
+
+The three values match the board's table at `039F`/`03A0`/`03A1`. The unit uses a three-way valve to limit flow in eco mode, so these are most likely flow limits in l/min×10 (8 / 7 / 6 l/min). This could not be confirmed, because my tap topped out at about 7.2 l/min.
+
+### Power
+
+At 7.2 l/min, heating water by about 34 K takes about 17 kW. The unit was jumpered to 18 kW and `0010` read 100. That's why I read `0010` as percent of the jumpered rated power.
+
+## Start-up sequence
+
+From [01-connect-sequence](../captures/01-connect-sequence.csv) (panel plugged in):
+
+1. Board broadcasts `00 E3` every 10–100 ms. The panel ACKs the general-call address but NACKs the data byte: it isn't ready yet. Lasted ~2.8 s.
+2. Heartbeats start: `00 C1 28`, `00 C0 20 0041`, `00 C2 20`, `00 C0 28 0052`.
+3. Board starts its cyclic broadcast of `0000, 0004, 0005, 000D, 000F, 0010, 0015, 0016, 0018, 0021, 0022` at 60 ms intervals, repeating every ~3 s.
+4. Panel requests about 17 IDs one by one (`E2` → `E3` → `E0`), including presets, eco level and the eco table.
+
+While water flows, the cycle gets denser and `000E`/`000F` are sent more often.
