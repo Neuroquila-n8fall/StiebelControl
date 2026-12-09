@@ -21,7 +21,17 @@ Confidence markers used below:
 
 *Table 1: Physical layer*
 
-Bus voltage level is not measured yet. **Check it before connecting anything that isn't 5 V tolerant.**
+Measured on unit 2 at the panel connector, unit idle:
+
+| Measurement | Value |
+|---|---|
+| SDA / SCL idle level | 5 V |
+| Panel supply pin | 5 V |
+| Panel GND to protective earth | 0.16 V |
+
+*Table 1a: Bus levels*
+
+**The bus is 5 V. An ESP32 is not 5 V tolerant and needs a level shifter or isolator.** 0.16 V from GND to earth means the low-voltage side is not sitting on a phase, but it doesn't prove the supply is isolated. Isolate anyway.
 
 Why is a slow 16 kHz clock interesting? Because it makes bit-banging on an ESP32 trivial and keeps you independent of the ESP32's I²C peripheral, which has a hard time with multi-master and general call.
 
