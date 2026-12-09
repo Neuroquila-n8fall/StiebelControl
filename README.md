@@ -81,3 +81,7 @@ Logic 2's built-in I²C analyzer works too. Set SDA/SCL to your channels and you
 ## Contributing
 
 Got a DEL (or a DHB, DCE...) and a logic analyzer? Captures from other models are very welcome, especially ones that show IDs I haven't seen yet. Open an issue with the capture and a note of what you did while recording.
+
+## License
+
+[CC0 1.0 Universal](LICENSE): public domain, do whatever you like with it. Same as JunkersControl.
