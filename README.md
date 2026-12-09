@@ -38,6 +38,7 @@ No, really: if you're not sure, ask a qualified electrician. This repository won
 | Path | Content |
 |---|---|
 | [docs/protocol.md](docs/protocol.md) | Bus wiring, frame layout, CRC, commands and the parameter ID map |
+| [docs/hardware.md](docs/hardware.md) | Panel connector (RAST 2.5), levels, parts and wiring for an ESP32 tap |
 | [docs/captures.md](docs/captures.md) | Log of every capture: what was done and what it showed |
 | [docs/fault-analysis.md](docs/fault-analysis.md) | How my unit died and what the bus showed while it did |
 | [tools/decode.py](tools/decode.py) | Decoder for Saleae Logic 2 CSV exports |
