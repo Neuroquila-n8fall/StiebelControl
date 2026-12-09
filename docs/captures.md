@@ -1,15 +1,15 @@
 # Capture log
 
-All captures were taken on 2026-12-08 on a DEL 18/21/24 Plus (jumpered to 18 kW, 55 °C max, except where noted), with an original Saleae Logic at 4 MS/s or more.
+Captures 01–07 were taken on 2026-12-08 on my first DEL 18/21/24 Plus, 08 onwards on 2026-12-09 on its identical replacement ("unit 2") (jumpered to 18 kW, 55 °C max, except where noted), with an original Saleae Logic at 4 MS/s or more.
 
-**Channel mapping differs:** capture 01 was recorded with SCL on channel 0 and SDA on channel 1. All later captures have SDA on channel 0 and SCL on channel 1.
+**Channel mapping differs:** captures 01, 08 and 09 were recorded with SCL on channel 0 and SDA on channel 1. Captures 02–07 and 10 onwards have SDA on channel 0 and SCL on channel 1.
 
 ```bash
 python3 tools/decode.py captures/01-connect-sequence.csv --sda 1 --scl 0
 python3 tools/decode.py captures/02-setpoint-dial-43-45.csv --sda 0 --scl 1
 ```
 
-Only capture 01 survived as a `.sal` file. The others are Logic 2 raw CSV exports (every transition with a timestamp), which hold the same digital data.
+Captures 01 and 08 onwards are `.sal` files. 02–07 are Logic 2 raw CSV exports (every transition with a timestamp), which hold the same digital data.
 
 | # | File | What I did | What it showed |
 |---|---|---|---|
@@ -20,6 +20,11 @@ Only capture 01 survived as a `.sal` file. The others are Logic 2 raw CSV export
 | 05 | `05-eco-full-flow-crash` | Tap fully open, eco 80 → 70 → 60 | Power at 100%. **Crash at eco 60**, see [fault-analysis.md](fault-analysis.md) |
 | 06 | `06-eco3-low-flow` | Eco 60 already set, low flow (~3 l/min) | No crash, clean bus. The eco change itself happened before the capture |
 | 07 | `07-55c-eco2-crash-on-tap-close` | 55 °C, full flow, switch to eco 70, close tap | Eco change fine. **Crash right after the tap closed** |
+| 08 | `08-unit2-startup-no-panel` | Unit 2, panel unplugged, breaker on | Board starts addressing the bus ~3.2 s after power-on, nobody answers |
+| 09 | `09-unit2-running-no-panel` | Unit 2, panel unplugged, idle for 2 minutes | Board keeps trying forever: 11 messages × 4 attempts every ~3.1 s |
+| 10 | `10-unit2-startup-with-panel` | Unit 2, panel attached, breaker on (cold boot) | Same protocol as unit 1. New: `0014` = 21 once at boot, `004C` = 60.0 instead of 55.0 |
+| 11 | `11-unit2-dial-min-preset2` | Dial from 42.5 down to the minimum, up to the maximum, long press 2 at 60, back to 42.5 | Min 20.0 / max 60.0 confirmed, preset 2 `001A`, new panel flag `0021` at the minimum |
+| 12 | `12-unit2-50c-power-cycle` | Setpoint 50 °C, breaker off for ~11 s, back on | Board keeps the setpoint (50.0) across the power cycle, `0005`/`0018` stay 43.0 |
 
 *Table 1: Captures*
 
@@ -55,3 +60,67 @@ The first dial detent jumped from 38.0 to 39.5. I turned it fast, so several det
 ### 06 and 07: No crash vs. crash
 
 Eco 60 at low flow ran fine. In 07 the eco change at full flow went through without any trouble, and the unit crashed a few hundred milliseconds after the tap was closed instead.
+
+### 08 and 09: No panel
+
+The main board runs perfectly fine without the panel, so what does it do on the bus?
+
+1. Before the breaker is switched on, both lines sit low. After power-on they go high with nothing but the Logic attached, so **the pull-ups are on the main board.**
+2. ~3.2 s after power-on, the board starts sending the general call address `00`. Nobody ACKs it, so it aborts after the address byte. Not a single data byte goes out.
+3. It never gives up. Every ~3.1 s it runs through a burst of ~44 attempts:
+
+```
+20 20 40 | 100 | 40 30 30 | 80 | 10 30 20 | 60 | ...   (ms between attempts)
+```
+*One message = 1 attempt + 3 retries, 10–40 ms apart (10 ms steps). 11 messages per cycle = 44 attempts.*
+
+The 11 messages and the ~3 s cycle match the cyclic broadcast seen with the panel attached (`0000, 0004, 0005, 000D, 000F, 0010, 0015, 0016, 0018, 0021, 0022`). Occasionally a burst has a few more attempts (48–52), and there is one lone group of 4 at 8.1 s, most likely heartbeats.
+
+Zero glitches, no "both lines low" after start-up: a healthy bus looks like this.
+
+**For the ESP32:** anything that ACKs the general call will receive the full broadcast. A passive sniffer must not ACK, otherwise it changes how the bus behaves. With the panel attached, the panel does the ACKing and the sniffer only listens.
+
+### 10: Cold boot with panel (unit 2)
+
+Panel and board power up together, so there is no NACK phase as in 01: the first heartbeats appear ~2.8 s after power-on, the cyclic broadcast ~6 s, and the panel's request sequence (`E2` → `E3` → `E0`) ~9 s after power-on. Same IDs, same order, same CRC. Zero glitches apart from the power-on edge itself.
+
+Differences to unit 1:
+
+| ID | Unit 1 | Unit 2 | Note |
+|---|---|---|---|
+| `004C` | 55.0 | 60.0 | Max-temp jumper: 55 °C on unit 1, 60 °C on unit 2. **Confirmed** |
+| `0014` | never seen | 21, once at boot | Rated power jumper, unit 2 is set to 21 kW. Only a cold boot shows it, 01 was a hot plug |
+| `001A` | 55.0 | 60.0 | Preset 2, factory default on unit 2 |
+| `0007` | | 60 | Eco level 60 already set |
+
+*Table 3: Unit 1 vs. unit 2*
+
+### 11: Dial range and preset 2 (unit 2)
+
+```
+ 5.7390  00 E3 28 00 42 14 C8 27   panel: 20.0, dial at the minimum
+ 6.0710  00 E3 28 00 21 00 01 56   panel: 0021 = 1
+ 7.2835  00 E3 20 00 21 00 01 31   board: 0021 = 1 in its cyclic broadcast
+ 9.4915  00 E3 28 00 21 00 00 1F   panel: 0021 = 0
+ 9.6123  00 E3 28 00 42 14 E6 B1   panel: 23.0, dial turned up again
+[...]
+15.6995  00 E3 28 00 42 16 58 B5   panel: 60.0, dial at the maximum
+20.7612  00 E3 28 00 1A 02 58 D2   panel: preset 2 = 60.0 (long press 2)
+```
+*The dial stops at exactly `004D` and `004C`. At 20.0 the display shows "OFF", hence `0021` = off flag. At the maximum there is no equivalent flag.*
+
+`0005` and `0018` stayed at 43.0 the whole time, also while the setpoint was 20.0 or 60.0. They are not the live setpoint.
+
+### 12: Power cycle at 50 °C (unit 2)
+
+Breaker off at 13.7 s, on at 25.2 s. First heartbeats at 28.1 s, `0014` = 21 at 30.9 s, then:
+
+```
+31.2956  00 E3 20 00 00 01 F4 41   board: active setpoint 50.0, first broadcast after boot
+31.4156  00 E3 10 00 02 00 57 39   CRC-BAD
+31.5357  00 E3 20 00 0F 00 00 1E   CRC-BAD
+34.2969  28 E3 20 00 00 01 F4 41   board answers the panel's request: 50.0
+```
+*The panel never sends `0042` during start-up, it reads the setpoint from the board.*
+
+The two broken frames line up with 4 short SCL pulses at 31 s, while the panel is still starting up. Capture 10 (cold boot, same unit) had none, so it's a start-up race rather than a fault. A receiver must simply drop them, which is what the CRC is for.

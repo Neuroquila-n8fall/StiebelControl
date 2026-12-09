@@ -16,7 +16,8 @@ Confidence markers used below:
 | Clock | ~16 kHz (period 62–65 µs), well below standard mode |
 | Topology | Multi-master: both panel and board initiate transfers |
 | Addressing | 7-bit, write-only. Nobody ever reads |
-| Pull-ups | Supplied from the low-voltage rail. If both lines sit low for seconds, that rail is gone, see [fault-analysis.md](fault-analysis.md) |
+| Pull-ups | On the main board, supplied from its low-voltage rail. If both lines sit low for seconds, that rail is gone, see [fault-analysis.md](fault-analysis.md) |
+| Retries | A NACKed message is retried 3 times, 10–40 ms apart |
 
 *Table 1: Physical layer*
 
@@ -90,11 +91,13 @@ All values are 16-bit big-endian. Temperatures are °C × 10 (425 = 42.5 °C).
 | `000F` | board | Flow | l/min×10 | likely |
 | `0010` | board | Heating power | % of rated power | likely |
 | `0022` | board | Operating state | 1 idle, 2 heating, 4/5 start-up | likely |
-| `004C` | board | 55.0, matches the 55 °C max jumper. Maximum setpoint? | °C×10 | unknown |
-| `004D` | board | 20.0. Minimum setpoint? | °C×10 | unknown |
-| `0005`, `0018` | board | Unknown, both 43.0 and never changed | °C×10? | unknown |
+| `004C` | board | Maximum setpoint, set by jumper (55.0 on unit 1, 60.0 on unit 2, both matching the jumper) | °C×10 | confirmed |
+| `0014` | board | Rated power set by jumper, sent once at cold boot (21 on unit 2, jumpered to 21 kW) | kW | likely |
+| `004D` | board | Minimum setpoint, the dial stops at 20.0 | °C×10 | confirmed |
+| `0005`, `0018` | board | Unknown, both 43.0 on both units. Not the live setpoint and not the stored one: they stay at 43.0 with the setpoint anywhere from 20 to 60 and across a power cycle. A factory default? | °C×10? | unknown |
 | `0017`, `0028`, `03A2`, `03A3` | board | Read by the panel at start-up, always 0 | | unknown |
-| `0004`, `0015`, `0016`, `0021` | board | Unknown, always 0 | | unknown |
+| `0021` | panel / board | **Off.** The panel shows "OFF" at the dial minimum (20.0) and sets this to 1 ~0.3 s later, then clears it to 0 right before the dial is turned up again. The board mirrors it in its cyclic broadcast | 0 on, 1 off | confirmed |
+| `0004`, `0015`, `0016` | board | Unknown, always 0 | | unknown |
 | `004F` | board | Unknown, seen once each as 4 and 5 | | unknown |
 | `0041` / `0052` | board / panel | Heartbeat payload, always `0x0200` | | unknown |
 
@@ -111,11 +114,13 @@ All values are 16-bit big-endian. Temperatures are °C × 10 (425 = 42.5 °C).
 └ general call
 ```
 
-The low 10 bits carry the temperature, `0x14` in the high byte has never changed so far. Each dial detent sends one frame, preset buttons send the preset's value the same way. The board answers with `0000` about 7–14 ms later.
+The low 10 bits carry the temperature, `0x14` in the high byte has never changed so far, across the full range of 20.0 to 60.0 °C. Preset buttons send the preset's value the same way. The board answers with `0000` about 7–14 ms later and repeats it once more shortly after.
+
+The dial does **not** send one frame per detent. While it is being turned, the panel sends the current value on a fixed ~553 ms grid, so fast turns skip values (20.0 → 23.0 → 26.0 → 32.0) and a dial resting at an end stop sends the same value a few times.
 
 ### Presets
 
-Long-pressing "1" sends `00 E3 28 00 19 <°C×10> CRC`, which stores the current setpoint as preset 1. Preset 2 is presumably `001A` the same way (not captured).
+Long-pressing "1" sends `00 E3 28 00 19 <°C×10> CRC`, which stores the current setpoint as preset 1. Long-pressing "2" does the same with `001A` (confirmed in capture 11). The board doesn't answer, and neither ID is part of its cyclic broadcast.
 
 ### Eco
 
@@ -130,6 +135,14 @@ The three values match the board's table at `039F`/`03A0`/`03A1`. The unit uses 
 ### Power
 
 At 7.2 l/min, heating water by about 34 K takes about 17 kW. The unit was jumpered to 18 kW and `0010` read 100. That's why I read `0010` as percent of the jumpered rated power.
+
+## Setpoint storage
+
+The **main board** stores the setpoint, not the panel. After a power cycle at 50 °C, the board's first broadcast is `0000` = 50.0, before the panel has sent anything, and the panel simply reads it back. An ESP32 doesn't have to re-send the setpoint after a power cut. See [capture 12](captures.md#12-power-cycle-at-50-c-unit-2).
+
+## Without the panel
+
+The main board runs fine without the panel. On the bus it keeps sending its cyclic broadcast into the void: general call address only, NACKed, 4 attempts per message, every ~3.1 s, forever. See [captures 08 and 09](captures.md#08-and-09-no-panel).
 
 ## Start-up sequence
 
