@@ -18,7 +18,7 @@ If you have done something similar with [JunkersControl](https://github.com/Neur
 
 **This is a mains-powered appliance drawing up to 24 kW on three phases. The panel connector sits on the same board that switches 400 V. Do not open the unit unless you are qualified to do so, and never probe anything while it is powered and the cover is off unless you know exactly where the dangerous parts are.**
 
-**Messing with the panel bus can make the heater misbehave. A water heater that heats when it shouldn't, or doesn't stop when it should, can scald you.** Everything here is read-only research so far. Writing to the bus is untested.
+**Messing with the panel bus can make the heater misbehave. A water heater that heats when it shouldn't, or doesn't stop when it should, can scald you.** The research here is read-only. The [sample firmware](docs/firmware.md) can write to the bus, but it has never been run against a real heater. It is not production tested.
 
 No, really: if you're not sure, ask a qualified electrician. This repository won't help you if something goes wrong.
 
@@ -30,8 +30,8 @@ No, really: if you're not sure, ask a qualified electrician. This repository won
 | Framing and checksum | ✅ Confirmed on every captured frame |
 | Setpoint, presets, eco | ✅ Confirmed by pressing buttons and watching the bus |
 | Live values (temperatures, flow, power) | 🟡 Likely, plausible against physics, not verified with a meter |
-| Writing to the bus | ❌ Not attempted |
-| ESP32 / Home Assistant integration | ❌ Not started |
+| Writing to the bus | 🟡 Sample code, untested on hardware |
+| ESP32 / Home Assistant integration | 🟡 [Sample firmware](docs/firmware.md): MQTT + HA discovery, **not production tested** |
 
 ## What's in here
 
@@ -41,6 +41,8 @@ No, really: if you're not sure, ask a qualified electrician. This repository won
 | [docs/hardware.md](docs/hardware.md) | Panel connector (RAST 2.5), levels, parts and wiring for an ESP32 tap |
 | [docs/captures.md](docs/captures.md) | Log of every capture: what was done and what it showed |
 | [docs/fault-analysis.md](docs/fault-analysis.md) | How my unit died and what the bus showed while it did |
+| [docs/firmware.md](docs/firmware.md) | Sample ESP32 firmware: MQTT, Home Assistant discovery, writing. **Not production tested** |
+| `src/`, `include/`, `platformio.ini` | The sample firmware (PlatformIO, same layout as JunkersControl) |
 | [tools/decode.py](tools/decode.py) | Decoder for Saleae Logic 2 CSV exports |
 | [captures/](captures/) | Raw captures (CSV, one `.sal`) |
 
@@ -72,11 +74,13 @@ Logic 2's built-in I²C analyzer works too. Set SDA/SCL to your channels and you
 
 ## Roadmap
 
-1. Replacement unit (identical model): confirm the ID map, check the unknown IDs
-2. Measure bus voltage levels and check isolation of the panel connector
-3. Passive ESP32 sniffer → ESPHome → Home Assistant sensors
-4. Writing setpoint and eco from the ESP32
+1. ~~Replacement unit (identical model): confirm the ID map~~ ✅
+2. ~~Measure bus voltage levels~~ ✅ 5 V, see [hardware.md](docs/hardware.md)
+3. Build the ESP32 tap and test the [sample firmware](docs/firmware.md) read-only on the real bus
+4. Test writing setpoint, on/off and eco from the ESP32
 5. Panel emulation (maybe)
+
+Open questions are tracked as [issues](https://github.com/Neuroquila-n8fall/StiebelControl/issues).
 
 ## Contributing
 
