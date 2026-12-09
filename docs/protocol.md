@@ -83,8 +83,8 @@ All values are 16-bit big-endian. Temperatures are °C × 10 (425 = 42.5 °C).
 | `0042` | panel | **Setpoint command** | `0x1400 \| °C×10` | confirmed |
 | `0019` | panel / board | Preset "1" | °C×10 | confirmed |
 | `001A` | board | Preset "2" | °C×10 | confirmed |
-| `0007` | panel | Eco level | 80 / 70 / 60 | confirmed |
-| `0006` | panel | Sent as `1` (twice) right before each eco change | flag | likely |
+| `0007` | panel | Eco flow limit, kept while eco is off | l/min×10 (80 / 70 / 60) | confirmed |
+| `0006` | panel | Eco on/off | 0 off, 1 on | confirmed |
 | `039F`–`03A1` | board | Eco step table (80, 70, 60) | | likely |
 | `000E` | board | Outlet temperature | °C×10 | likely |
 | `000D` | board | Inlet temperature | °C×10 | likely |
@@ -99,6 +99,7 @@ All values are 16-bit big-endian. Temperatures are °C × 10 (425 = 42.5 °C).
 | `0021` | panel / board | **Off.** The panel shows "OFF" at the dial minimum (20.0) and sets this to 1 ~0.3 s later, then clears it to 0 right before the dial is turned up again. The board mirrors it in its cyclic broadcast | 0 on, 1 off | confirmed |
 | `0004`, `0015`, `0016` | board | Unknown, always 0 | | unknown |
 | `004F` | board | Unknown, seen once each as 4 and 5 | | unknown |
+| `0051` | board | Only seen while eco 3 throttled the flow at full demand. Signed, swings +531 → −134 → settles at +100…150, stops ~1.4 s after eco off. Looks like a control loop value (valve or power) | signed | unknown |
 | `0041` / `0052` | board / panel | Heartbeat payload, always `0x0200` | | unknown |
 
 *Table 4: Parameter IDs*
@@ -124,13 +125,20 @@ Long-pressing "1" sends `00 E3 28 00 19 <°C×10> CRC`, which stores the current
 
 ### Eco
 
-One button cycles through three steps. Each press sends `0006 = 1` twice, then `0007` with the new level:
+One button cycles through four steps: off → 1 → 2 → 3 → off. Each press sends `0006` twice, then `0007`:
 
-```
-60 → 80 → 70 → 60
-```
+| Display | `0006` | `0007` | Flow limit |
+|---|---|---|---|
+| off | 0 | unchanged (last level) | none |
+| 1 | 1 | 80 | 8.0 l/min |
+| 2 | 1 | 70 | 7.0 l/min |
+| 3 | 1 | 60 | 6.0 l/min |
 
-The three values match the board's table at `039F`/`03A0`/`03A1`. The unit uses a three-way valve to limit flow in eco mode, so these are most likely flow limits in l/min×10 (8 / 7 / 6 l/min). This could not be confirmed, because my tap topped out at about 7.2 l/min.
+*Table 5: Eco steps*
+
+The values match the board's table at `039F`/`03A0`/`03A1`. They are flow limits in l/min×10, enforced by the motorised valve: confirmed in [capture 13](captures.md#13-eco-cycle-at-full-flow-unit-2), where the flow settled at exactly 7.0 and 6.0 l/min.
+
+So to set eco from an ESP32, send `0006` and `0007`. To switch it off, send `0006` = 0 only.
 
 ### Power
 
@@ -154,3 +162,5 @@ From [01-connect-sequence](../captures/01-connect-sequence.csv) (panel plugged i
 4. Panel requests about 17 IDs one by one (`E2` → `E3` → `E0`), including presets, eco level and the eco table.
 
 While water flows, the cycle gets denser and `000E`/`000F` are sent more often.
+
+The panel also re-reads part of its settings (`0006`, `0007`, presets, limits, eco table) on its own from time to time, without a restart. Seen ~57 s after the last button press in capture 13.

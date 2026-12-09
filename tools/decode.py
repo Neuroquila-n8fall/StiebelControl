@@ -18,8 +18,8 @@ import csv
 IDS = {
     0x0000: ("active setpoint", "°C×10", "C"),
     0x0005: ("unknown (43.0)", "°C×10?", "?"),
-    0x0006: ("eco change flag", "", "L"),
-    0x0007: ("eco level", "80/70/60", "C"),
+    0x0006: ("eco on/off", "0 off, 1 on", "C"),
+    0x0007: ("eco flow limit", "l/min×10", "C"),
     0x000D: ("inlet temperature", "°C×10", "L"),
     0x000E: ("outlet temperature", "°C×10", "L"),
     0x000F: ("flow", "l/min×10", "L"),
@@ -35,6 +35,7 @@ IDS = {
     0x004C: ("max setpoint (jumper)", "°C×10", "C"),
     0x004D: ("min setpoint", "°C×10", "C"),
     0x004F: ("unknown", "", "?"),
+    0x0051: ("control value? (eco 3)", "signed", "?"),
     0x0052: ("panel heartbeat value", "", "?"),
     0x039F: ("eco table step 1", "", "L"),
     0x03A0: ("eco table step 2", "", "L"),

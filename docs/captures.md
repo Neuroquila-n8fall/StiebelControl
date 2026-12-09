@@ -25,6 +25,7 @@ Captures 01 and 08 onwards are `.sal` files. 02–07 are Logic 2 raw CSV exports
 | 10 | `10-unit2-startup-with-panel` | Unit 2, panel attached, breaker on (cold boot) | Same protocol as unit 1. New: `0014` = 21 once at boot, `004C` = 60.0 instead of 55.0 |
 | 11 | `11-unit2-dial-min-preset2` | Dial from 42.5 down to the minimum, up to the maximum, long press 2 at 60, back to 42.5 | Min 20.0 / max 60.0 confirmed, preset 2 `001A`, new panel flag `0021` at the minimum |
 | 12 | `12-unit2-50c-power-cycle` | Setpoint 50 °C, breaker off for ~11 s, back on | Board keeps the setpoint (50.0) across the power cycle, `0005`/`0018` stay 43.0 |
+| 13 | `13-unit2-eco-cycle-full-flow` | 50 °C, tap fully open, eco off → 1 → 2 → 3 → off, tap closed | No crash. `0006` = eco on/off, flow limits 7.0 / 6.0 l/min confirmed, new ID `0051` |
 
 *Table 1: Captures*
 
@@ -124,3 +125,26 @@ Breaker off at 13.7 s, on at 25.2 s. First heartbeats at 28.1 s, `0014` = 21 at 
 *The panel never sends `0042` during start-up, it reads the setpoint from the board.*
 
 The two broken frames line up with 4 short SCL pulses at 31 s, while the panel is still starting up. Capture 10 (cold boot, same unit) had none, so it's a start-up race rather than a fault. A receiver must simply drop them, which is what the CRC is for.
+
+### 13: Eco cycle at full flow (unit 2)
+
+Setpoint 50 °C, tap fully open (7.6 l/min, 100% power, outlet only reaches ~47 °C because the water comes in at 7 °C).
+
+| Time | Press | Flow `000F` | Power `0010` | Outlet `000E` |
+|---|---|---|---|---|
+| 8–13 s | eco off | 7.5–7.6 | 100 | rises to 47.0 |
+| 13.2 s | → 1 (8.0) | 7.6, no change, the tap is below the limit | 100 | 43–47 |
+| 22.1 s | → 2 (7.0) | drifts from 7.6 to 7.0 within ~12 s | 100 | rises to 47.2 |
+| 35.4 s | → 3 (6.0) | drops from 7.0 to 6.0 within ~2 s | 88–89 | overshoots to 51.8, settles at 49.6–50.0 |
+| 51.3 s | → off | back to 7.6 within ~3 s | 100 | falls to 45 |
+| 58.5 s | tap closed | 0 | 0 | |
+
+*Table 4: Eco cycle at full flow*
+
+Eco 3 is the only step where the unit reaches the setpoint, which is exactly what eco is meant to do: less water, but at the temperature you asked for.
+
+During eco 3, the board broadcasts a new ID, `0051`, roughly every 0.5–1 s. It's signed and follows the outlet temperature overshoot: +531, +440, +160, −134, −72, +24, then settles between +96 and +152. It stops ~1.4 s after eco is switched off. A control loop value of some sort, valve or power regulation.
+
+One corrupted frame at 54.3 s together with 2 short SCL pulses, right when the valve opened up again and the power went back to 100%. Harmless on this unit, but it's the same moment the old unit used to die. The valve and power stage do put some noise on the bus.
+
+At 108 s the panel re-read its settings (eco, presets, limits, eco table) without restarting.
