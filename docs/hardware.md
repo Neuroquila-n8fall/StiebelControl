@@ -97,6 +97,37 @@ The pull-ups are on the main board. 0.16 V to earth means GND isn't on a phase, 
 
 The ISO1540's heater side draws ~3–4 mA from the panel's 5 V, far less than the panel itself.
 
+## Prototype: XIAO ESP32-S3 + TXS0102
+
+My first prototype trades the isolator for parts that are easier to get hold of:
+
+| Part | Note |
+|---|---|
+| Seeed XIAO ESP32-S3 | Dual core, so WiFi and the bus interrupts don't fight. Bus on D4 = GPIO5 (SDA), D5 = GPIO6 (SCL). PlatformIO env `xiao_readonly` / `xiao_readwrite` |
+| TXS0102 | 2-channel auto-direction level shifter, 3.3 V ↔ 5 V. Has 10 kΩ pull-ups on both sides built in, so no extra resistors |
+| Resin-cast 230 V → 5 V module | Powers the XIAO. These modules are isolated, so the XIAO only shares GND with the heater's low-voltage side |
+
+*Table 5: Prototype parts*
+
+```
+ Heater (panel cable)         TXS0102              XIAO ESP32-S3
+ 5V ───────────────────────── VCCB      VCCA ───────── 3V3
+ GND ──────────────────────── GND  ─────────────────── GND
+ SDA ──────────────────────── B1        A1 ─────────── D4 (GPIO5)
+ SCL ──────────────────────── B2        A2 ─────────── D5 (GPIO6)
+                                        OE ─────────── 3V3
+ 230 V module 5V ─────────────────────────────────────── 5V
+```
+*VCCA must be ≤ VCCB: 3.3 V on the A side, 5 V on the B side.*
+
+Things to keep in mind:
+
+1. **Power VCCB from the heater's 5 V, not from your own 5 V module.** Then the shifter is dead when the heater is off, and its B-side pull-ups can't feed 5 V into an unpowered main board. The load on the heater's supply is negligible (two 10 kΩ pull-ups, µA quiescent).
+2. **No isolation.** The XIAO's GND is the heater's low-voltage GND. That's fine *if* the heater's low-voltage side is isolated from mains, which isn't proven yet (0.16 V to earth only rules out a phase). Check the resistance between panel GND and protective earth with the heater switched off: ~0 Ω means the low-voltage side is deliberately earthed.
+3. **Don't plug USB into the XIAO while it's connected to the heater** until point 2 is settled. A laptop on its charger brings its own earth along. Flash it on the bench, debug over WiFi.
+4. **The TXS0102 is not an I²C-specific part.** It detects the direction by itself and speeds up edges with one-shots. With I²C that usually works, but TI suggests the TCA9306/PCA9306 (passive FET translator, made for I²C) for open-drain buses. If you see odd glitches or a rising CRC error count, swap it for one of those or a pair of BSS138.
+5. **The 230 V module is mains wiring.** Fused, in a proper enclosure, done by someone qualified. Not stuffed somewhere into the heater housing.
+
 ## Sources
 
 - [TE: RAST connectors](https://te.com/en/products/connectors/pcb-connectors/wire-to-board-connectors/intersection/rast-connectors.html)

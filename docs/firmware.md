@@ -17,6 +17,7 @@
 |---|---|---|
 | `readonly` (default) | Inputs only. This build **physically cannot** drive the bus | Sensors only |
 | `readwrite` | Open-drain in/out | Sensors + target temperature, eco and on/off |
+| `xiao_readonly` / `xiao_readwrite` | Same, for the Seeed XIAO ESP32-S3 (D4 = SDA, D5 = SCL) | Same |
 
 *Table 1: PlatformIO environments*
 
@@ -26,11 +27,11 @@ pio run -e readonly -t upload
 pio device monitor
 ```
 
-The bus pins default to GPIO 21 (SDA) and GPIO 22 (SCL) and can be changed with `BUS_SDA_PIN` / `BUS_SCL_PIN` in `platformio.ini`. Everything else lives in `include/configuration.h`.
+The bus pins default to GPIO 21 (SDA) and GPIO 22 (SCL) on `esp32dev`, GPIO 5 / 6 on the XIAO, and can be changed with `BUS_SDA_PIN` / `BUS_SCL_PIN` in `platformio.ini`. Everything else lives in `include/configuration.h`.
 
 ## Wiring
 
-See [hardware.md](hardware.md). In short: ESP32 → ISO1540 → panel cable, ESP32 powered from its own supply, **never** from the panel's 5 V.
+See [hardware.md](hardware.md). In short: ESP32 → ISO1540 (or TXS0102 for the prototype) → panel cable, ESP32 powered from its own supply, **never** from the panel's 5 V. With the TXS0102 the ESP32-side pull-ups are built in.
 
 ## Source layout
 
