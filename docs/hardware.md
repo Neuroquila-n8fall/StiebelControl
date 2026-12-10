@@ -126,7 +126,10 @@ Things to keep in mind:
 2. **No isolation.** The XIAO's GND is the heater's low-voltage GND. That's fine *if* the heater's low-voltage side is isolated from mains, which isn't proven yet (0.16 V to earth only rules out a phase). Check the resistance between panel GND and protective earth with the heater switched off: ~0 Ω means the low-voltage side is deliberately earthed.
 3. **Don't plug USB into the XIAO while it's connected to the heater** until point 2 is settled. A laptop on its charger brings its own earth along. Flash it on the bench, debug over WiFi.
 4. **The TXS0102 is not an I²C-specific part.** It detects the direction by itself and speeds up edges with one-shots. With I²C that usually works, but TI suggests the TCA9306/PCA9306 (passive FET translator, made for I²C) for open-drain buses. If you see odd glitches or a rising CRC error count, swap it for one of those or a pair of BSS138.
-5. **The 230 V module is mains wiring.** Fused, in a proper enclosure, done by someone qualified. Not stuffed somewhere into the heater housing.
+5. **The 230 V module is mains wiring.** I tap the fused, RCD-protected terminals inside the unit, so the module lives in the housing (cutting the housing is worse). Done by someone qualified, and:
+   - **Make sure it's really 230 V.** The DEL runs on 400 V three-phase, often *without* a neutral. Between two phases there are 400 V, which kills a 230 V module, in the worst case with fire. Measure L–N before connecting anything.
+   - Mount it firmly, away from the heating block and anything that carries water, with the low-voltage wiring kept apart from the mains side.
+   - Check the module's rated ambient temperature, it sits next to an 18–24 kW heater.
 
 ## Sources
 
