@@ -154,6 +154,21 @@ So to set eco from an ESP32, send `0006` and `0007`. To switch it off, send `000
 
 At 7.2 l/min, heating water by about 34 K takes about 17 kW. The unit was jumpered to 18 kW and `0010` read 100. That's why I read `0010` as percent of the jumpered rated power.
 
+Unit 2 backs this up. Comparing the electrical power (`0010` × `0014`) with the heat actually put into the water (flow × 4.186 kJ/(kg·K) × (outlet − inlet)) in capture 13:
+
+| Phase | Flow | ΔT | `0010` | Electrical | Thermal | Thermal / electrical |
+|---|---|---|---|---|---|---|
+| Eco 1, 100% | 7.57 l/min | 36.9 K | 100 | 21.0 kW | 19.5 kW | 0.93 |
+| Eco 2, 100% | 7.39 l/min | 37.6 K | 100 | 21.0 kW | 19.4 kW | 0.92 |
+| Eco 3, regulating | 5.99 l/min | 41.8 K | 89 | 18.7 kW | 17.5 kW | 0.93 |
+| Eco off, 100% | 7.60 l/min | 37.2 K | 100 | 21.0 kW | 19.7 kW | 0.94 |
+
+*Table 6: Electrical vs. thermal power, unit 2 at 21 kW*
+
+The ratio stays at 0.92–0.94 whether the unit runs flat out or regulates, so both readings scale the same way. The ~7% gap is most likely the supply voltage: the rated power applies at 400 V, and a heating element's power goes with the voltage squared, so 386 V would already explain it. Sensor placement and flow meter tolerance could add to it. Not measured.
+
+For energy monitoring, `0010` / 100 × `0014` kW is a usable estimate of the electrical power, probably a few percent on the high side.
+
 ## Setpoint storage
 
 The **main board** stores the setpoint, not the panel. After a power cycle at 50 °C, the board's first broadcast is `0000` = 50.0, before the panel has sent anything, and the panel simply reads it back. An ESP32 doesn't have to re-send the setpoint after a power cut. See [capture 12](captures.md#12-power-cycle-at-50-c-unit-2).
