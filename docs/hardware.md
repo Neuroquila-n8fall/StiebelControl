@@ -128,6 +128,8 @@ Things to keep in mind:
 4. **The TXS0102 is not an I²C-specific part.** It detects the direction by itself and speeds up edges with one-shots. With I²C that usually works, but TI suggests the TCA9306/PCA9306 (passive FET translator, made for I²C) for open-drain buses. If you see odd glitches or a rising CRC error count, swap it for one of those or a pair of BSS138.
 5. **The 230 V module is mains wiring.** I tap the fused, RCD-protected terminals inside the unit, so the module lives in the housing (cutting the housing is worse). Done by someone qualified, and:
    - **Make sure it's really 230 V.** The DEL runs on 400 V three-phase, often *without* a neutral. Between two phases there are 400 V, which kills a 230 V module, in the worst case with fire. Measure L–N before connecting anything.
+   - **The neutral is often cut off at the unit** even when a 5-wire cable is installed, because the DEL itself doesn't need it. It has to be reconnected at both ends, and in the distribution board it must land on the N of **the same RCD** that protects the heater circuit. Check afterwards: L–N 230 V, N–PE ~0 V, and press the RCD's test button.
+   - **Never use protective earth instead of neutral.** The module's current would then return via PE and bypass the RCD. Depending on how much the module draws, the RCD either trips, or worse, it doesn't and PE carries operating current permanently. Not allowed, and it eats into the RCD's margin so it trips later for no obvious reason.
    - Mount it firmly, away from the heating block and anything that carries water, with the low-voltage wiring kept apart from the mains side.
    - Check the module's rated ambient temperature, it sits next to an 18–24 kW heater.
 
