@@ -82,6 +82,7 @@ void loop()
     ProcessBusFrame(frame);
 
   CheckBusHealth();
+  UpdateEnergy();
   checkWifi();
   loopMqtt();
   ExecutePendingCommand();

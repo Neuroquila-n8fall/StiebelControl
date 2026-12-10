@@ -160,6 +160,13 @@ void PublishHeaterValues(bool force)
   PublishRaw("rated_power", heater.RatedPower, force);
   PublishRaw("control_0051", heater.Control0051, force);
 
+  int32_t watts = EstimatedPowerW();
+  if (watts >= 0)
+    Publish("electrical_power", String(watts), force);
+  // Only once something has been counted; 3 decimals = publish every Wh
+  if (heater.EnergyKwh > 0)
+    Publish("energy", String(heater.EnergyKwh, 3), force);
+
   if (heater.State.Known)
   {
     Publish("state", StateToString(heater.State.Raw), force);

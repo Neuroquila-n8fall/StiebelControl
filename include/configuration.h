@@ -18,6 +18,10 @@
 #define BUS_SCL_PIN 22
 #endif
 
+#ifndef HEATER_RATED_KW
+#define HEATER_RATED_KW 0
+#endif
+
 #ifndef BUS_WRITE_ENABLED
 #define BUS_WRITE_ENABLED 0
 #endif
@@ -64,6 +68,13 @@ struct Configuration
         uint8_t SenderAddress = 0x28;
         bool WriteEnabled = BUS_WRITE_ENABLED;
     } Bus;
+
+    struct Heater_
+    {
+        // Rated power in kW (power jumper). The board only sends it (0014) at a cold boot,
+        // so if the ESP32 starts later, this fallback is used. 0 = unknown, no power estimate.
+        int RatedPowerKw = HEATER_RATED_KW;
+    } Heater;
 
     struct General_
     {

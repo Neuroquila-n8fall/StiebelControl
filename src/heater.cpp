@@ -127,6 +127,29 @@ int EcoStep()
   return -1;
 }
 
+/// @brief Electrical power estimate: power level (0010, %) × rated power (0014, kW).
+/// Matches the heat put into the water within ~7%, see docs/protocol.md. -1 = unknown.
+int32_t EstimatedPowerW()
+{
+  if (!heater.Power.Known)
+    return -1;
+  int32_t ratedKw = heater.RatedPower.Known ? heater.RatedPower.Raw : configuration.Heater.RatedPowerKw;
+  if (ratedKw <= 0)
+    return -1;
+  return heater.Power.Raw * ratedKw * 10;
+}
+
+/// @brief Integrate the power estimate into kWh. Stops while the bus is unhealthy,
+/// so a stale power value doesn't keep counting.
+void UpdateEnergy()
+{
+  unsigned long now = millis();
+  int32_t watts = EstimatedPowerW();
+  if (heater.LastEnergyUpdate != 0 && watts > 0 && !BusProblem())
+    heater.EnergyKwh += (double)watts * (now - heater.LastEnergyUpdate) / 3.6e9;
+  heater.LastEnergyUpdate = now;
+}
+
 const char *StateToString(int32_t state)
 {
   switch (state)

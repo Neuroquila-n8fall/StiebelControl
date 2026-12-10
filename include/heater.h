@@ -65,6 +65,10 @@ struct HeaterValues
     unsigned long CrcErrors = 0;
     unsigned long LastValidFrame = 0;
     bool SupplyFault = false;
+
+    //-- Estimated electrical energy since start (kWh)
+    double EnergyKwh = 0;
+    unsigned long LastEnergyUpdate = 0;
 };
 
 extern HeaterValues heater;
@@ -78,6 +82,8 @@ extern void CheckBusHealth();
 extern bool BusProblem();
 extern int EcoStep();
 extern const char *StateToString(int32_t state);
+extern int32_t EstimatedPowerW();
+extern void UpdateEnergy();
 
 extern BusResult HeaterSetSetpoint(float celsius);
 extern BusResult HeaterSetEnabled(bool enabled);

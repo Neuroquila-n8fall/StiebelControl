@@ -84,6 +84,8 @@ void SetupAutodiscovery()
   Sensor("inlet", "Inlet temperature", "°C", "temperature", "measurement");
   Sensor("flow", "Flow", "L/min", "volume_flow_rate", "measurement");
   Sensor("power", "Heating power", "%", nullptr, "measurement");
+  Sensor("electrical_power", "Electrical power (estimated)", "W", "power", "measurement");
+  Sensor("energy", "Energy (estimated)", "kWh", "energy", "total_increasing");
   Sensor("state", "Operating state", nullptr, nullptr, nullptr);
   Sensor("eco_limit", "Eco flow limit", "L/min", "volume_flow_rate", nullptr);
   Sensor("min_setpoint", "Minimum setpoint", "°C", "temperature", nullptr, true);

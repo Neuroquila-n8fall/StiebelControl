@@ -66,6 +66,8 @@ Everything lives below `stiebel/del/` (`configuration.Mqtt.BaseTopic`), retained
 | `eco_limit` | `6.0` (l/min) | `0007` |
 | `min_setpoint` / `max_setpoint` | `20.0` / `60.0` | `004D` / `004C` |
 | `rated_power` | `21` (kW) | `0014` |
+| `electrical_power` | `18690` (W, estimated) | `0010` × `0014` |
+| `energy` | `1.234` (kWh, estimated, since boot) | integrated `electrical_power` |
 | `control_0051` | `120` | `0051` |
 | `bus_problem` | `ON` / `OFF` | no valid frame for 10 s, or both lines low |
 | `valid_frames` / `crc_errors` | counters | |
@@ -74,6 +76,15 @@ Everything lives below `stiebel/del/` (`configuration.Mqtt.BaseTopic`), retained
 *Table 3: Published topics*
 
 Commands (readwrite build only): `setpoint/set` (°C, rounded to 0.5), `enabled/set` (`ON`/`OFF`), `eco/set` (`off`, `1`, `2`, `3`).
+
+### Power and energy
+
+`electrical_power` is the power level (`0010`, %) times the rated power (`0014`, kW). Against the heat actually put into the water it reads ~7% high, see [protocol.md](protocol.md#power). Good enough for the Home Assistant energy dashboard: `energy` is announced as `total_increasing` in kWh and can be added there directly.
+
+Two catches:
+
+- **The rated power is only sent at a cold boot of the heater.** If the ESP32 starts later, set `HEATER_RATED_KW` in `platformio.ini` to your power jumper as a fallback, otherwise there is no estimate until the next power cut.
+- **`energy` starts at 0 after every restart of the ESP32.** Home Assistant treats that as a new meter cycle for `total_increasing`, so the statistics stay correct. Counting pauses while the bus isn't healthy.
 
 Some values only appear after the panel has read them from the board: eco, limits and rated power are sent at panel start-up and when the panel re-reads its settings. Until then the topics stay empty and HA shows them as unknown.
 

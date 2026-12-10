@@ -9,6 +9,7 @@ The DEL has a nice front panel with a dial, two preset buttons and an eco button
 The panel talks to the main board over a two-wire bus. This repository documents what travels over that bus, and the long-term goal is an ESP32 sitting on that bus and exposing everything to Home Assistant:
 
 - Read setpoint, inlet/outlet temperature, flow, heating power and operating state
+- Estimate electrical power and energy for the Home Assistant energy dashboard, no extra meter needed (within ~7%, see [protocol.md](docs/protocol.md#power))
 - Set the temperature and eco mode
 - Optionally replace the panel entirely
 
